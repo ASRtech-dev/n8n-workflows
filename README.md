@@ -5,7 +5,7 @@ Three n8n projects, each with its full picture, drawn by n8n itself from the rea
 | Project | What it does | Size |
 | --- | --- | --- |
 | [Employee onboarding](employee-onboarding/) | HR fills in one form. The workflow plans 34 tasks, waits for people at five points and gives AI three small jobs. | 2 workflows, 61 steps |
-| [Trade fair leads](trade-fair-leads/) | Notes from a trade fair become a researched lead with a score, a row in a sheet and an email to the sales rep. | 1 workflow, 10 steps |
+| [Trade fair leads](trade-fair-leads/) | Notes from a trade fair become a researched lead with a score, a row in a sheet and an email. The sales rep confirms the company. | 1 workflow, 17 steps |
 | [Nexus Command](nexus-command/) | The ten workflows around my open-source app: files in, emails out, and an alarm when something fails. | 10 workflows, 71 steps |
 
 You can also see them step by step on [my website](https://asrtech-dev.github.io/workflows/), in five languages.
@@ -16,7 +16,7 @@ You can also see them step by step on [my website](https://asrtech-dev.github.io
 
 ## Trade fair leads
 
-[![Trade fair leads: an n8n workflow with ten steps, and the email that the sales rep gets](trade-fair-leads/trade-fair-leads.png)](trade-fair-leads/)
+[![Trade fair leads: an n8n workflow with 17 steps, and the email that the sales rep gets](trade-fair-leads/trade-fair-leads.png)](trade-fair-leads/)
 
 ## Nexus Command
 

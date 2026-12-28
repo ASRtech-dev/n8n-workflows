@@ -4,7 +4,7 @@
 
 A sales rep pastes the notes from one conversation at a trade fair. The workflow looks up the company, scores the lead, saves it in a sheet and emails the rep.
 
-This is a course exercise for a fictional training company. It started from a colleague's proposal for a form and a sheet. File: [`trade-fair-leads.json`](trade-fair-leads.json), 10 steps.
+This is a course exercise for a fictional training company. It started from a colleague's proposal for a form and a sheet. I built the workflow. File: [`trade-fair-leads.json`](trade-fair-leads.json), 10 steps.
 
 ## The score
 

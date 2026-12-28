@@ -38,7 +38,7 @@ I replaced the account details, spreadsheet IDs, email addresses and calendar ID
 
 ## About these projects
 
-Employee onboarding and Trade fair leads are exercises from my course on AI agents and automation, for a fictional company called Train Today. They use test data and have not run in a company. Each folder says what is missing before real use.
+Employee onboarding and Trade fair leads are exercises from my course on AI agents and automation, for a fictional company called Train Today. I built the workflows of both. They use test data and have not run in a company. Each folder says what is missing before real use.
 
 License: [MIT](LICENSE). Nexus Command has its own repository and license.
 

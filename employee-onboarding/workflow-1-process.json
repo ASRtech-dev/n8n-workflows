@@ -1,0 +1,2379 @@
+{
+  "name": "Onboarding · Workflow 1 · The process",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Workflow 1 · The process\nTwo entry points: **New hire** runs once per person, **Every day 08:00** runs daily.\n\n**Before the first run:** connect credentials (Google Sheets, Gmail, Slack), pick the spreadsheet in every Sheets node, pick the Slack channels, and point the three *WF2 ·* nodes at Workflow 2.",
+        "height": 200,
+        "width": 980,
+        "color": 7
+      },
+      "id": "268b5f64-fd3a-5bc2-acac-65675573c2fd",
+      "name": "Note a3d7e9",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### New hire · once per person",
+        "height": 1180,
+        "width": 3648,
+        "color": 5
+      },
+      "id": "b1ce5973-5454-52c6-a86e-1677e777b06e",
+      "name": "Note 619f8f",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Every day · 08:00",
+        "height": 828,
+        "width": 2064,
+        "color": 6
+      },
+      "id": "9240537b-8996-59a0-9df1-6ee901307da0",
+      "name": "Note 72bbcd",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        1392
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "New hire",
+        "formDescription": "Train Today onboarding. HR fills this in once the contract is signed.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "First name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Last name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Personal email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Department",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Marketing"
+                  },
+                  {
+                    "option": "Sales"
+                  },
+                  {
+                    "option": "Operations"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Role",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Manager email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Start date",
+              "fieldType": "date",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Language",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "en"
+                  },
+                  {
+                    "option": "de"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Contract",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".pdf",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "CV",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".pdf"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2e10a67a-f94f-5556-99b8-3361a407977c",
+      "name": "New hire",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        48,
+        304
+      ],
+      "webhookId": "ab8b1e95-b5bb-44aa-9203-d2329a536302"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Workflow 1 · Validate data\n// Merges the HR form (and the \"gaps\" form, if it ran), checks required fields,\n// builds the company email by naming convention and gives the hire an id.\nconst base = $('New hire').first();\nconst out = [];\nfor (const item of $input.all()) {\n  const f = { ...base.json, ...item.json };\n  const get = (...keys) => { for (const k of keys) { if (f[k] !== undefined && String(f[k]).trim() !== '') return String(f[k]).trim(); } return ''; };\n  const data = {\n    first_name: get('First name'),\n    last_name: get('Last name'),\n    personal_email: get('Personal email'),\n    department: get('Department'),\n    role: get('Role'),\n    manager_email: get('Manager email'),\n    start_date: get('Start date'),\n    language: get('Language') || 'en',\n  };\n  const missing = Object.entries(data).filter(([, v]) => !v).map(([k]) => k);\n  const isEmail = (s) => /^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(s);\n  if (data.personal_email && !isEmail(data.personal_email)) missing.push('personal_email (format)');\n  if (data.manager_email && !isEmail(data.manager_email)) missing.push('manager_email (format)');\n  if (data.start_date && new Date(data.start_date + 'T12:00:00') <= new Date()) missing.push('start_date (must be in the future)');\n\n  const norm = (s) => s.toLowerCase()\n    .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')\n    .normalize('NFD').replace(/[̀-ͯ]/g, '')\n    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');\n  data.company_email = data.first_name && data.last_name\n    ? `${norm(data.first_name)}.${norm(data.last_name)}@traintoday.example` : '';\n  data.onboarding_id = 'ONB-' + Date.now().toString(36).toUpperCase();\n\n  // Give the uploaded files fixed names for Workflow 2: \"contract\" and \"cv\"\n  const binary = {};\n  for (const [key, file] of Object.entries(base.binary || {})) {\n    if (/contract/i.test(key)) binary.contract = file;\n    else if (/cv|resume/i.test(key)) binary.cv = file;\n  }\n  out.push({ json: { ...data, missing, task_type: 'extract_contract' }, binary });\n}\nreturn out;\n"
+      },
+      "id": "f7afbc98-f33d-5e0e-b7f0-ef4ba0434894",
+      "name": "Validate data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        304,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9d8a91c0-81a0-5b48-af94-55e14db42cac",
+              "leftValue": "={{ $json.missing.length }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "38d029f8-20ff-52a7-a444-073726bc54d0",
+      "name": "Missing data?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        560,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Personal email",
+              "fieldType": "email"
+            },
+            {
+              "fieldLabel": "Manager email",
+              "fieldType": "email"
+            },
+            {
+              "fieldLabel": "Start date",
+              "fieldType": "date"
+            },
+            {
+              "fieldLabel": "Role"
+            }
+          ]
+        },
+        "options": {
+          "formTitle": "Some data is missing or wrong",
+          "formDescription": "Please correct the fields that were flagged."
+        }
+      },
+      "id": "ea24f8f3-da9f-5c3b-aef3-f7d96ada6fed",
+      "name": "Ask HR for gaps",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        560,
+        528
+      ],
+      "webhookId": "e916ef2f-ec11-4e87-bb38-bb69c83e767b"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "YOUR_WORKFLOW_2_ID",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "c662f6de-6f22-5dd7-89f4-715e5129ed6e",
+      "name": "WF2 · contract",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        816,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#onboarding-hr",
+          "mode": "name"
+        },
+        "message": "=*Gate A · Personio record for {{ $('Validate data').first().json.first_name }} {{ $('Validate data').first().json.last_name }}*\n{{ $('Validate data').first().json.role }}, starts {{ $('Validate data').first().json.start_date }}\n\nData taken from the contract:\n```{{ JSON.stringify($json.data, null, 2) }}```\nPlease double-check: {{ ($json.uncertain || []).join(', ') || 'nothing flagged' }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve record",
+            "disapproveLabel": "Needs changes"
+          }
+        },
+        "options": {}
+      },
+      "id": "ff73286e-190f-5ef0-a170-4e77c9effbaf",
+      "name": "Gate A · HR",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1088,
+        304
+      ],
+      "webhookId": "69deb86d-3050-4152-ab96-108007b5ea50"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "23e190c2-2ec4-5f38-8494-3345e9e6f6af",
+              "leftValue": "={{ $json.data.approved }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0e01024c-2f49-5e97-8c85-38721ec5fc54",
+      "name": "A approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        304
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "e597f4f1-8911-56be-9bfa-f6c4d9991c50",
+      "name": "HR asked for changes",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "personio_mock",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "onboarding_id": "={{ $('Validate data').first().json.onboarding_id }}",
+            "first_name": "={{ $('Validate data').first().json.first_name }}",
+            "last_name": "={{ $('Validate data').first().json.last_name }}",
+            "company_email": "={{ $('Validate data').first().json.company_email }}",
+            "personal_email": "={{ $('Validate data').first().json.personal_email }}",
+            "department": "={{ $('Validate data').first().json.department }}",
+            "role": "={{ $('Validate data').first().json.role }}",
+            "manager_email": "={{ $('Validate data').first().json.manager_email }}",
+            "start_date": "={{ $('Validate data').first().json.start_date }}",
+            "contract_type": "={{ $('WF2 · contract').first().json.data.contract_type }}",
+            "leave_days": "={{ $('WF2 · contract').first().json.data.leave_days }}",
+            "weekly_hours": "={{ $('WF2 · contract').first().json.data.weekly_hours }}",
+            "created_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "onboarding_id",
+              "displayName": "onboarding_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "first_name",
+              "displayName": "first_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_name",
+              "displayName": "last_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company_email",
+              "displayName": "company_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "personal_email",
+              "displayName": "personal_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "department",
+              "displayName": "department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "role",
+              "displayName": "role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "manager_email",
+              "displayName": "manager_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "start_date",
+              "displayName": "start_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "contract_type",
+              "displayName": "contract_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "leave_days",
+              "displayName": "leave_days",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "weekly_hours",
+              "displayName": "weekly_hours",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "d682c935-579e-599d-9692-6f0197ce27ff",
+      "name": "Personio (mock)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        1600,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "catalog",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "7321e3f4-d887-5991-8969-d4733b4b6b2f",
+      "name": "Read catalog",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        1856,
+        304
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Workflow 1 · Plan 34 tasks\n// One tracker row per catalog task that applies to this hire.\n// day_offset is in calendar days relative to the start date (D0); weekends move back to Friday.\nconst hire = $('Validate data').first().json;\nconst start = new Date(hire.start_date + 'T12:00:00');\nconst dueDate = (offset) => {\n  const d = new Date(start);\n  d.setDate(d.getDate() + Number(offset || 0));\n  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() - 1);\n  return d.toISOString().slice(0, 10);\n};\nconst rows = [];\nfor (const item of $input.all()) {\n  const t = item.json; // catalog columns: task_id, title, checklist, category, owner, day_offset, depends_on\n  const list = String(t.checklist || '').toLowerCase();\n  if (list !== 'general' && list !== String(hire.department).toLowerCase()) continue;\n  rows.push({ json: {\n    task_key: `${hire.onboarding_id}-${t.task_id}`,\n    onboarding_id: hire.onboarding_id,\n    task_id: t.task_id,\n    title: t.title,\n    category: t.category,\n    owner: t.owner,\n    due_date: dueDate(t.day_offset),\n    depends_on: t.depends_on || '',\n    status: ['G1', 'G2', 'G2a', 'G2b', 'G2c'].includes(t.task_id) ? 'done' : (t.owner === 'WF1' ? 'automated' : 'pending'),\n    approval_ref: ['G2', 'G2c'].includes(t.task_id) ? 'gate A' : '',\n    updated_at: new Date().toISOString(),\n    note: '',\n    last_action: 'planned',\n  } });\n}\nreturn rows;\n"
+      },
+      "id": "4c30a975-46d0-5fe2-8185-faed859f184c",
+      "name": "Plan 34 tasks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2128,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "tracker",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "task_key",
+              "displayName": "task_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "onboarding_id",
+              "displayName": "onboarding_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "task_id",
+              "displayName": "task_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "owner",
+              "displayName": "owner",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_date",
+              "displayName": "due_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "depends_on",
+              "displayName": "depends_on",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approval_ref",
+              "displayName": "approval_ref",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "note",
+              "displayName": "note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_action",
+              "displayName": "last_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "2a53d1b3-0957-59fa-a1b7-cc8302f628d8",
+      "name": "Write tracker",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        2384,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "value": "YOUR_SLACK_USER_ID",
+          "mode": "id"
+        },
+        "text": "=Hi! {{ $('Validate data').first().json.first_name }} {{ $('Validate data').first().json.last_name }} joins as {{ $('Validate data').first().json.role }} on {{ $('Validate data').first().json.start_date }}. Onboarding has started; you will get the meeting invites from HR.",
+        "otherOptions": {}
+      },
+      "id": "7dec64d9-121e-5b82-854f-4295914f0319",
+      "name": "Notify manager",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        48,
+        784
+      ],
+      "executeOnce": true,
+      "webhookId": "d8a922b6-3163-46a6-8678-7967f5a28b37"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#it-requests",
+          "mode": "name"
+        },
+        "message": "=*Gate B · IT ticket for {{ $('Validate data').first().json.first_name }} {{ $('Validate data').first().json.last_name }}* (starts {{ $('Validate data').first().json.start_date }})\nPlease create:\n• Google Workspace account: {{ $('Validate data').first().json.company_email }}\n• Slack\n• Notion\n• Personio (regular employee)\n• NordPass, plus the marketing vault\n\nPress the button when everything is done.",
+        "approvalOptions": {
+          "values": {
+            "approveLabel": "All accounts created"
+          }
+        },
+        "options": {}
+      },
+      "id": "bf86919d-156a-5b84-8c73-34697f299368",
+      "name": "Gate B · IT ticket",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        304,
+        784
+      ],
+      "webhookId": "9295f4a8-3886-4121-95a2-46b780fae914"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Workflow 1 · Vendor emails (benefits and privacy training)\n// Replace the two addresses with your own contacts.\nconst hire = $('Validate data').first().json;\nconst vendors = [\n  { vendor: 'the benefits portal', to: 'benefits@vendor.example' },\n  { vendor: 'the privacy training', to: 'privacy-training@vendor.example' },\n];\nreturn vendors.map((v) => ({ json: {\n  ...v,\n  subject: `New Train Today employee: access request`,\n  body: `Hello,\\n\\nPlease give ${hire.first_name} ${hire.last_name} access to ${v.vendor}.\\n` +\n        `Company email: ${hire.company_email}\\nStart date: ${hire.start_date}\\n\\nThank you,\\nTrain Today HR`,\n} }));\n"
+      },
+      "id": "9b55a810-5916-5c67-b213-e8b3f01b557a",
+      "name": "Vendor emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1088,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "8513352e-aeaf-5241-ba4f-38e760e7f911",
+      "name": "Send vendor emails",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1344,
+        784
+      ],
+      "webhookId": "1c17cbc4-49c7-4f63-afb6-2d7551047237"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#onboarding-hr",
+          "mode": "name"
+        },
+        "message": "=*Gate C · Licences and buddy for {{ $('Validate data').first().json.first_name }} {{ $('Validate data').first().json.last_name }}*\nPlease approve and grant: HubSpot Marketing Hub, Canva Pro, Buffer, Google Ad Manager.\nThen assign a buddy.\n\nPress the button when the licences are granted and the buddy is assigned.",
+        "approvalOptions": {
+          "values": {
+            "approveLabel": "Licences granted, buddy assigned"
+          }
+        },
+        "options": {}
+      },
+      "id": "c7b9546d-7ee6-54be-a240-47f568830960",
+      "name": "Gate C · HoM",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1600,
+        784
+      ],
+      "executeOnce": true,
+      "webhookId": "5b7b98ba-c00c-48e5-be36-528833cfc84c"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Workflow 1 · Job for Workflow 2: draft_comms\n// Only the data the Comms Agent needs. No address, no emergency contact, no CV.\nconst h = $('Validate data').first().json;\nreturn [{ json: {\n  task_type: 'draft_comms',\n  onboarding_id: h.onboarding_id,\n  employee: { first_name: h.first_name, role: h.role, department: h.department, start_date: h.start_date, language: h.language },\n  pieces: ['welcome_email', 'slack_announcement', 'welcome_letter'],\n} }];\n"
+      },
+      "id": "5d1b59aa-aadc-5713-8e24-46265c618504",
+      "name": "Job: draft_comms",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2384,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "YOUR_WORKFLOW_2_ID",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "8a0e70b0-18a1-5dfc-8f2f-ab1787d4976a",
+      "name": "WF2 · messages",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        48,
+        1056
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#onboarding-hr",
+          "mode": "name"
+        },
+        "message": "=*Gate D · Messages for {{ $('Validate data').first().json.first_name }}*\n\n{{ ($json.drafts || []).map(d => '*' + d.piece + '*\\n' + (d.subject ? d.subject + '\\n' : '') + d.body).join('\\n\\n') }}\n\nStill missing: {{ ($json.needs_human || []).join(', ') || 'nothing' }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve and send",
+            "disapproveLabel": "Needs changes"
+          }
+        },
+        "options": {}
+      },
+      "id": "068685b1-40fb-5d04-9747-5a3b92b7b3ee",
+      "name": "Gate D · HR",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        304,
+        1056
+      ],
+      "webhookId": "00548363-9a64-4448-a057-492e4851fa00"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "61f98d87-34db-51d2-b609-a761d8ae728e",
+              "leftValue": "={{ $json.data.approved }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f2d4f659-22e9-5db5-8555-4045073d9fdf",
+      "name": "D approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        560,
+        1056
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "5a7f37ea-09ca-5dae-997a-3af04829b84d",
+      "name": "Drafts rejected",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        816,
+        1232
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Validate data').first().json.personal_email }}",
+        "subject": "={{ $('WF2 · messages').first().json.drafts.find(d => d.piece === 'welcome_email').subject }}",
+        "emailType": "text",
+        "message": "={{ $('WF2 · messages').first().json.drafts.find(d => d.piece === 'welcome_email').body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "49dcc6b1-a2d4-5ae2-88db-34df445a706f",
+      "name": "Send welcome email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        816,
+        1056
+      ],
+      "webhookId": "9db26763-bf71-4e59-8043-b33c5a989923"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Workflow 1 · Gate D results: welcome email sent, #general post kept for D0\nconst h = $('Validate data').first().json;\nconst drafts = $('WF2 · messages').first().json.drafts || [];\nconst post = (drafts.find((d) => d.piece === 'slack_announcement') || {}).body || '';\nconst now = new Date().toISOString();\nreturn [\n  { json: { task_key: `${h.onboarding_id}-G11`, status: 'done', approval_ref: 'gate D', last_action: 'welcome email sent', updated_at: now } },\n  { json: { task_key: `${h.onboarding_id}-G13`, status: 'pending', approval_ref: 'gate D', note: post, last_action: 'post approved for D0', updated_at: now } },\n];\n"
+      },
+      "id": "aa7776cc-afbc-5ef1-8158-5af5fa8107b2",
+      "name": "Gate D results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1088,
+        1056
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "tracker",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "task_key"
+          ],
+          "schema": [
+            {
+              "id": "task_key",
+              "displayName": "task_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "onboarding_id",
+              "displayName": "onboarding_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "task_id",
+              "displayName": "task_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "owner",
+              "displayName": "owner",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_date",
+              "displayName": "due_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "depends_on",
+              "displayName": "depends_on",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approval_ref",
+              "displayName": "approval_ref",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "note",
+              "displayName": "note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_action",
+              "displayName": "last_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "5797fe82-8533-59ac-ab39-3fb5332268d8",
+      "name": "Update D rows",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        1344,
+        1056
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Workflow 1 · Job for Workflow 2: schedule_meetings\n// Attendee roles are resolved to emails by Workflow 2 (step Prepare meetings).\nconst h = $('Validate data').first().json;\nreturn [{ json: {\n  task_type: 'schedule_meetings',\n  onboarding_id: h.onboarding_id,\n  start_date: h.start_date,\n  employee_email: h.company_email,\n  meetings: [\n    { task_id: 'G14', title: 'Welcome meeting with HR and CEO', with: ['HR', 'CEO'], day: 'D0', minutes: 30 },\n    { task_id: 'M7', title: 'Intro with the Head of Marketing', with: ['Head of Marketing'], day: 'D0', minutes: 45 },\n    { task_id: 'M11', title: 'Product and service portfolio intro', with: ['Product Manager'], day: 'D0..D+4', minutes: 60 },\n    { task_id: 'G18', title: 'One-week check-in', with: ['HR'], day: 'D+5', minutes: 30 },\n    { task_id: 'M13', title: 'Two-week check-in with the Head of Marketing', with: ['Head of Marketing'], day: 'D+10', minutes: 30 },\n  ],\n} }];\n"
+      },
+      "id": "6b900d91-9114-5989-bb62-6f8ed6d64ef1",
+      "name": "Job: schedule_meetings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        1056
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "YOUR_WORKFLOW_2_ID",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "a6367b07-130e-551d-b483-78d543a91ac8",
+      "name": "WF2 · agenda",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1856,
+        1056
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Workflow 1 · Agenda results: booked meetings done, the rest back to HR\nconst h = $('Validate data').first().json;\nconst r = $input.first().json;\nconst now = new Date().toISOString();\nconst rows = (r.booked || []).map((b) => ({ json: { task_key: `${h.onboarding_id}-${b.task_id}`, status: 'done',\n  note: `event ${b.event_id} ${b.start}`, last_action: 'booked by Scheduling Agent', updated_at: now } }));\nfor (const n of (r.needs_human || [])) rows.push({ json: { task_key: `${h.onboarding_id}-${n.task_id}`, status: 'pending',\n  owner: 'HR', note: n.reason, last_action: 'needs HR', updated_at: now } });\nreturn rows.length ? rows : [{ json: { task_key: `${h.onboarding_id}-G14`, status: 'pending', note: r.error || 'no answer', last_action: 'agenda failed', updated_at: now } }];\n"
+      },
+      "id": "19026445-f1f2-569b-8d2c-2edae7ecda47",
+      "name": "Agenda results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2128,
+        1056
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "tracker",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "task_key"
+          ],
+          "schema": [
+            {
+              "id": "task_key",
+              "displayName": "task_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "onboarding_id",
+              "displayName": "onboarding_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "task_id",
+              "displayName": "task_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "owner",
+              "displayName": "owner",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_date",
+              "displayName": "due_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "depends_on",
+              "displayName": "depends_on",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approval_ref",
+              "displayName": "approval_ref",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "note",
+              "displayName": "note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_action",
+              "displayName": "last_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "a3c7edcc-64ff-50fa-8aa3-34e1e144c122",
+      "name": "Update agenda rows",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        2384,
+        1056
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Workflow 1 · mark tasks in the tracker\nconst h = $('Validate data').first().json;\nreturn [\"G3\", \"G4\", \"G5\", \"G6\", \"G7\", \"M5\"].map((id) => ({ json: { task_key: `${h.onboarding_id}-${id}`, status: 'done', approval_ref: 'gate B', last_action: 'done at gate B', updated_at: new Date().toISOString() } }));\n"
+      },
+      "id": "5d3a8352-8e18-55be-896e-28596736695c",
+      "name": "Mark B tasks done",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "tracker",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "task_key"
+          ],
+          "schema": [
+            {
+              "id": "task_key",
+              "displayName": "task_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "onboarding_id",
+              "displayName": "onboarding_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "task_id",
+              "displayName": "task_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "owner",
+              "displayName": "owner",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_date",
+              "displayName": "due_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "depends_on",
+              "displayName": "depends_on",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approval_ref",
+              "displayName": "approval_ref",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "note",
+              "displayName": "note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_action",
+              "displayName": "last_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "cf9fe08b-195d-52c5-8f02-01d62d617062",
+      "name": "Update B rows",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        816,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Workflow 1 · mark tasks in the tracker\nconst h = $('Validate data').first().json;\nreturn [\"M1\", \"M2\", \"M3\", \"M4\", \"M8\"].map((id) => ({ json: { task_key: `${h.onboarding_id}-${id}`, status: 'done', approval_ref: 'gate C', last_action: 'done at gate C', updated_at: new Date().toISOString() } }));\n"
+      },
+      "id": "2f53d6bf-5b1e-5370-878d-213d051831bc",
+      "name": "Mark C tasks done",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1856,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "tracker",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "task_key"
+          ],
+          "schema": [
+            {
+              "id": "task_key",
+              "displayName": "task_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "onboarding_id",
+              "displayName": "onboarding_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "task_id",
+              "displayName": "task_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "owner",
+              "displayName": "owner",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_date",
+              "displayName": "due_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "depends_on",
+              "displayName": "depends_on",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approval_ref",
+              "displayName": "approval_ref",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "note",
+              "displayName": "note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_action",
+              "displayName": "last_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "2f96ba10-947e-5b2c-9e47-abb94f886153",
+      "name": "Update C rows",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        2128,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "c1402c50-28ad-5098-8c0f-c003544fd7e2",
+      "name": "Every day, 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        48,
+        1648
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "tracker",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "ba3c6cf7-68ee-50bd-a73a-171e37c4b33e",
+      "name": "Read today's tasks",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        304,
+        1648
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Workflow 1 · What's due today?\n// Chases open tasks owned by people (status \"pending\") that are due today or earlier,\n// and runs the D-2 access check (M12) for each hire.\nconst today = new Date().toISOString().slice(0, 10);\nconst all = $input.all().map((i) => i.json);\nconst due = all.filter((r) => r.status === 'pending' && r.due_date && String(r.due_date) <= today);\nconst items = due.map((r) => {\n  let action = 'reminder';\n  if (r.task_id === 'G13') action = 'post_d0';\n  else if (r.task_id === 'G17') action = 'close_week1';\n  else if (String(r.due_date) < today) action = 'escalate';\n  return { json: { ...r, action } };\n});\nfor (const m12 of all.filter((r) => r.task_id === 'M12' && r.status !== 'done' && String(r.due_date) <= today)) {\n  const open = all.filter((r) => r.onboarding_id === m12.onboarding_id && /^(G[3-7]|M[1-5])$/.test(r.task_id) && r.status === 'pending');\n  if (open.length) items.push({ json: { ...m12, action: 'escalate', title: 'Access still missing: ' + open.map((o) => o.task_id).join(', '), owner: 'Head of Marketing' } });\n}\nitems.push({ json: { action: 'digest', today, total_due: due.length,\n  overdue: due.filter((r) => String(r.due_date) < today).length,\n  list: due.map((r) => `• ${r.task_id} ${r.title} (${r.owner}, due ${r.due_date})`).join('\\n') } });\nreturn items;\n"
+      },
+      "id": "647a963b-1484-5a37-8732-72017a0dabd1",
+      "name": "What's due today?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        1648
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 5,
+        "output": "={{ ['reminder', 'escalate', 'post_d0', 'close_week1', 'digest'].indexOf($json.action) }}"
+      },
+      "id": "bbe57487-39dc-5233-ac61-4507f8ccda09",
+      "name": "Route by action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        816,
+        1648
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#onboarding-hr",
+          "mode": "name"
+        },
+        "text": "=Reminder: *{{ $json.title }}* ({{ $json.task_id }}) for {{ $json.onboarding_id }} is due today. Owner: {{ $json.owner }}.",
+        "otherOptions": {}
+      },
+      "id": "c8cae97d-67ef-5d10-8e7d-f1a1ab57b33b",
+      "name": "Reminder to owner",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1088,
+        1424
+      ],
+      "webhookId": "dba9dbb2-3b91-49c2-8d23-599e0e38b5d2"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#onboarding-hr",
+          "mode": "name"
+        },
+        "text": "=:warning: Overdue since {{ $json.due_date }}: *{{ $json.title }}* ({{ $json.task_id }}) for {{ $json.onboarding_id }}. Owner: {{ $json.owner }}.",
+        "otherOptions": {}
+      },
+      "id": "96160222-d8b5-5734-9590-697677526a65",
+      "name": "Escalate",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1088,
+        1584
+      ],
+      "webhookId": "6f5c9bfb-cd5d-40a5-b126-11a6b13dd27f"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#general",
+          "mode": "name"
+        },
+        "text": "={{ $json.note }}",
+        "otherOptions": {}
+      },
+      "id": "1752d3d2-05bd-52a7-bfe9-a3dbb561bb3c",
+      "name": "#general post",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1088,
+        1744
+      ],
+      "webhookId": "66e0a072-d21a-4436-97a4-d1eddfc3d233"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#onboarding-hr",
+          "mode": "name"
+        },
+        "message": "=*Gate E · Week-1 close for {{ $json.onboarding_id }}*\nCheck the tracker: is every week-1 task done?",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Week 1 is complete",
+            "disapproveLabel": "Reopen tasks"
+          }
+        },
+        "options": {}
+      },
+      "id": "9b9829b3-d645-527e-88f5-313fc482705a",
+      "name": "Gate E · HR close",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1088,
+        1904
+      ],
+      "webhookId": "56253544-50c0-43f7-9508-f33c66f91b55"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#onboarding-hr",
+          "mode": "name"
+        },
+        "text": "=*Onboarding digest {{ $json.today }}*: {{ $json.total_due }} tasks due, {{ $json.overdue }} overdue.\n{{ $json.list }}",
+        "otherOptions": {}
+      },
+      "id": "415324d6-aa3f-52fe-9809-dcb67bdd7672",
+      "name": "HR digest",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1088,
+        2064
+      ],
+      "webhookId": "6c7d39d3-eecd-4413-bfb4-5ed3c1e7e127"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "tracker",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "task_key": "={{ $('What\\'s due today?').item.json.task_key }}",
+            "status": "={{ ['post_d0'].includes($('What\\'s due today?').item.json.action) || $json.data?.approved === true ? 'done' : $('What\\'s due today?').item.json.status }}",
+            "last_action": "={{ $('What\\'s due today?').item.json.action }}",
+            "updated_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "task_key"
+          ],
+          "schema": [
+            {
+              "id": "task_key",
+              "displayName": "task_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_action",
+              "displayName": "last_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "fb829bd4-8190-564a-8f35-a98a234154ac",
+      "name": "Update tracker",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        1344,
+        1648
+      ]
+    },
+    {
+      "parameters": {
+        "content": "**Gates A–E** are Slack *Send and Wait for Response* nodes. By default the buttons open a link to your n8n, so on a local install they work from the computer running n8n.",
+        "height": 120,
+        "width": 500,
+        "color": 3
+      },
+      "id": "2b2acd02-1426-5732-bcb9-6d7ade0c6b39",
+      "name": "Note 5b4caf",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        496
+      ]
+    }
+  ],
+  "connections": {
+    "New hire": {
+      "main": [
+        [
+          {
+            "node": "Validate data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate data": {
+      "main": [
+        [
+          {
+            "node": "Missing data?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask HR for gaps": {
+      "main": [
+        [
+          {
+            "node": "Validate data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WF2 · contract": {
+      "main": [
+        [
+          {
+            "node": "Gate A · HR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate A · HR": {
+      "main": [
+        [
+          {
+            "node": "A approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Personio (mock)": {
+      "main": [
+        [
+          {
+            "node": "Read catalog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read catalog": {
+      "main": [
+        [
+          {
+            "node": "Plan 34 tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan 34 tasks": {
+      "main": [
+        [
+          {
+            "node": "Write tracker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write tracker": {
+      "main": [
+        [
+          {
+            "node": "Notify manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify manager": {
+      "main": [
+        [
+          {
+            "node": "Gate B · IT ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate B · IT ticket": {
+      "main": [
+        [
+          {
+            "node": "Mark B tasks done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark B tasks done": {
+      "main": [
+        [
+          {
+            "node": "Update B rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update B rows": {
+      "main": [
+        [
+          {
+            "node": "Vendor emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vendor emails": {
+      "main": [
+        [
+          {
+            "node": "Send vendor emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send vendor emails": {
+      "main": [
+        [
+          {
+            "node": "Gate C · HoM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate C · HoM": {
+      "main": [
+        [
+          {
+            "node": "Mark C tasks done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark C tasks done": {
+      "main": [
+        [
+          {
+            "node": "Update C rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update C rows": {
+      "main": [
+        [
+          {
+            "node": "Job: draft_comms",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Job: draft_comms": {
+      "main": [
+        [
+          {
+            "node": "WF2 · messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WF2 · messages": {
+      "main": [
+        [
+          {
+            "node": "Gate D · HR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate D · HR": {
+      "main": [
+        [
+          {
+            "node": "D approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send welcome email": {
+      "main": [
+        [
+          {
+            "node": "Gate D results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate D results": {
+      "main": [
+        [
+          {
+            "node": "Update D rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update D rows": {
+      "main": [
+        [
+          {
+            "node": "Job: schedule_meetings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Job: schedule_meetings": {
+      "main": [
+        [
+          {
+            "node": "WF2 · agenda",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WF2 · agenda": {
+      "main": [
+        [
+          {
+            "node": "Agenda results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agenda results": {
+      "main": [
+        [
+          {
+            "node": "Update agenda rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every day, 08:00": {
+      "main": [
+        [
+          {
+            "node": "Read today's tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read today's tasks": {
+      "main": [
+        [
+          {
+            "node": "What's due today?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What's due today?": {
+      "main": [
+        [
+          {
+            "node": "Route by action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Missing data?": {
+      "main": [
+        [
+          {
+            "node": "Ask HR for gaps",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "WF2 · contract",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A approved?": {
+      "main": [
+        [
+          {
+            "node": "Personio (mock)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HR asked for changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "D approved?": {
+      "main": [
+        [
+          {
+            "node": "Send welcome email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Drafts rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by action": {
+      "main": [
+        [
+          {
+            "node": "Reminder to owner",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "#general post",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gate E · HR close",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HR digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reminder to owner": {
+      "main": [
+        [
+          {
+            "node": "Update tracker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalate": {
+      "main": [
+        [
+          {
+            "node": "Update tracker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "#general post": {
+      "main": [
+        [
+          {
+            "node": "Update tracker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate E · HR close": {
+      "main": [
+        [
+          {
+            "node": "Update tracker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}

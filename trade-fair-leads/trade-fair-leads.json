@@ -1,0 +1,608 @@
+{
+  "name": "Trade fair leads",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Trade Fair Assistant",
+        "formDescription": "Paste the notes from ONE conversation at the fair. You'll receive an email with a summary, company research and a lead score, and the lead is saved to the leads sheet.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Your email",
+              "fieldType": "email",
+              "placeholder": "name@traintoday.example",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Trade fair",
+              "placeholder": "e.g. Zukunft Personal 2026"
+            },
+            {
+              "fieldLabel": "Notes",
+              "fieldType": "textarea",
+              "placeholder": "Paste your notes here…",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false,
+          "respondWithOptions": {
+            "values": {
+              "formSubmittedText": "Thanks! Your notes are being processed. You'll receive the summary by email in about 1 minute."
+            }
+          }
+        }
+      },
+      "id": "3fb3f9ee-fee3-53a9-ac07-8bf21c7ccdb1",
+      "name": "1. Form: fair notes",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        48,
+        608
+      ],
+      "webhookId": "b37a3425-74d3-4012-9a10-de0e54437c71"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $('2. Prepare notes (Python)').item.json.model }}:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.find_request) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "b0fd745b-ae51-57ce-96d2-147fa937c4af",
+      "name": "3. Gemini - find company",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        528,
+        608
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.tavily.com/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: ($('3. Gemini - find company').item.json.candidates[0].content.parts[0].text || '').trim() + ' company profile employees products locations', search_depth: 'basic', max_results: 5, include_answer: 'basic' }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "4798622b-3cc5-5944-ab59-a5f10dffbd80",
+      "name": "4. Tavily - company search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        736,
+        608
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.tavily.com/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: ($('3. Gemini - find company').item.json.candidates[0].content.parts[0].text || '').trim() + ' scandal lawsuit fraud insolvency controversy', search_depth: 'basic', max_results: 5 }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "95e36ac3-2343-5019-b6ed-41c82beb929c",
+      "name": "5. Tavily - risk search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        608
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $('2. Prepare notes (Python)').item.json.model }}:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify(Object.assign({}, $('2. Prepare notes (Python)').item.json.analysis_request, { contents: [{ role: 'user', parts: [{ text: $('2. Prepare notes (Python)').item.json.notes_message }, { text: 'WEB SEARCH RESULTS (Tavily):\\n' + JSON.stringify({ company_search: $('4. Tavily - company search').item.json, risk_search: $('5. Tavily - risk search').item.json }) }] }] })) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "07e4d580-ab6e-5b5a-8a52-d566823d01fa",
+      "name": "6. Gemini - analyse notes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1184,
+        608
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "lead",
+              "value": "={{ JSON.parse($json.candidates[0].content.parts.filter(p => !p.thought).map(p => p.text || '').join('')) }}",
+              "type": "object"
+            },
+            {
+              "id": "2",
+              "name": "date",
+              "value": "={{ $('2. Prepare notes (Python)').item.json.date }}",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "rep_email",
+              "value": "={{ $('2. Prepare notes (Python)').item.json.rep_email }}",
+              "type": "string"
+            },
+            {
+              "id": "4",
+              "name": "fair",
+              "value": "={{ $('2. Prepare notes (Python)').item.json.fair }}",
+              "type": "string"
+            },
+            {
+              "id": "5",
+              "name": "original_notes",
+              "value": "={{ $('2. Prepare notes (Python)').item.json.original_notes }}",
+              "type": "string"
+            },
+            {
+              "id": "6",
+              "name": "company_search",
+              "value": "={{ $('4. Tavily - company search').item.json }}",
+              "type": "object"
+            },
+            {
+              "id": "7",
+              "name": "risk_search",
+              "value": "={{ $('5. Tavily - risk search').item.json }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b15dd053-30c1-5714-87ef-a2c1d4880192",
+      "name": "7. Collect results",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1408,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "# =====================================================================\n#  MODULE 8 - LEAD SCORE (1-10) + GOOGLE SHEET ROW + EMAIL\n#  Python (Native) - no imports needed\n# =====================================================================\n\n# ---------- SCORING RULES (lead-score = budget + employees + urgency) ----------\nBUDGET_POINTS = {\"yes\": 4, \"no\": 0, \"unknown\": 0}\nEMPLOYEE_POINTS = [(250, 3), (50, 2), (10, 1)]       # (from N employees, points); fewer or unknown = 0\nURGENCY_POINTS = {\"hot\": 3, \"warm\": 2, \"cold\": 1}\n# Result: minimum 1 (cold, no budget, small/unknown size) - maximum 10 (4 + 3 + 3)\n# ----------------------------------------------------------------------------------\n\ndata = _items[0][\"json\"]\nlead = data.get(\"lead\") or {}\n\n\ndef get(key, default=\"\"):\n    value = lead.get(key)\n    return default if value is None else value\n\n\n# ---- 1. Calculate the lead score ----\nbudget = str(get(\"training_budget_available\", \"unknown\")).lower()\nurgency = str(get(\"urgency\", \"cold\")).lower()\ntry:\n    employees = int(get(\"employees_number\", 0))\nexcept Exception:\n    employees = 0\n\nbudget_points = BUDGET_POINTS.get(budget, 0)\nurgency_points = URGENCY_POINTS.get(urgency, 1)\nemployee_points = 0\nfor minimum, points in EMPLOYEE_POINTS:\n    if employees >= minimum:\n        employee_points = points\n        break\n\nscore = max(1, min(10, budget_points + employee_points + urgency_points))\nemployees_text = f\"{employees:,}\" if employees > 0 else \"unknown\"\nscore_explained = (f\"Budget {budget} (+{budget_points}) + {employees_text} employees (+{employee_points}) \"\n                   f\"+ urgency {urgency} (+{urgency_points}) = {score}/10\")\n\n# ---- 2. The row for the Google Sheet (keys = column headers of the Sheet) ----\nred_flags = get(\"red_flags\", [])\nnext_steps = get(\"next_steps\", [])\nrow = {\n    \"date\": data.get(\"date\") or \"\",\n    \"sales-rep\": data.get(\"rep_email\") or \"\",\n    \"trade-fair\": data.get(\"fair\") or \"\",\n    \"name/surname\": get(\"name_surname\"),\n    \"email\": get(\"email\"),\n    \"phone\": get(\"phone\"),\n    \"company\": get(\"company\"),\n    \"employees-number\": employees if employees > 0 else \"unknown\",\n    \"training-budget-available\": budget,\n    \"urgency\": urgency,\n    \"lead-score\": score,\n    \"company-background\": get(\"company_background\"),\n    \"red-flags\": \"; \".join(red_flags) if red_flags else \"none found\",\n    \"next-steps\": \"\\n\".join(\"- \" + step for step in next_steps),\n    \"further-comments\": get(\"further_comments\"),\n    \"original-notes\": data.get(\"original_notes\") or \"\",\n}\n\n# Web pages found by Tavily (company search + risk search), without duplicates\nsources = []\nfor search in (data.get(\"company_search\") or {}, data.get(\"risk_search\") or {}):\n    for result in search.get(\"results\") or []:\n        url = result.get(\"url\")\n        if url and url not in [known for known, title in sources]:\n            sources.append((url, result.get(\"title\") or url))\n\n\n# ---- 3. The HTML email for the sales rep ----\ndef esc(value):\n    text = str(value if value is not None else \"\")\n    return (text.replace(\"&\", \"&amp;\").replace(\"<\", \"&lt;\").replace(\">\", \"&gt;\")\n                .replace('\"', \"&quot;\").replace(\"'\", \"&#39;\"))\n\n\ndef link(url, label):\n    if str(url).startswith(\"http://\") or str(url).startswith(\"https://\"):\n        return \"<a href='\" + esc(url) + \"'>\" + esc(label) + \"</a>\"\n    return esc(label)\n\n\ndef bullets(values, empty=\"-\"):\n    values = [v for v in (values or []) if v]\n    if not values:\n        return \"<p style='margin:4px 0;color:#7b8794'>\" + esc(empty) + \"</p>\"\n    return \"<ul style='margin:4px 0;padding-left:20px'>\" + \"\".join(\"<li>\" + v + \"</li>\" for v in values) + \"</ul>\"\n\n\ndef row_html(label, value_html):\n    return (\"<tr><td style='padding:4px 14px 4px 0;color:#52606d;vertical-align:top;white-space:nowrap'>\"\n            + esc(label) + \"</td><td style='padding:4px 0;vertical-align:top'>\" + value_html + \"</td></tr>\")\n\n\ndef heading(text):\n    return \"<h3 style='margin:22px 0 6px;font-size:16px;border-bottom:1px solid #e4e7eb;padding-bottom:4px'>\" + text + \"</h3>\"\n\n\ncolor = \"#1a7f37\" if score >= 8 else (\"#b7791f\" if score >= 5 else \"#c53030\")\ncompany = get(\"company\") or \"Unknown company\"\n\nparts = [\n    \"<div style='font-family:Arial,Helvetica,sans-serif;max-width:720px;color:#1f2933;font-size:14px;line-height:1.5'>\",\n    \"<h2 style='margin:0;font-size:22px'>\" + esc(company) + \"</h2>\",\n    \"<p style='margin:2px 0 14px;color:#52606d'>Trade fair lead\" + (\" &middot; \" + esc(row[\"trade-fair\"]) if row[\"trade-fair\"] else \"\")\n    + \" &middot; \" + esc(row[\"date\"]) + \"</p>\",\n    \"<div style='background:\" + color + \";color:#ffffff;padding:12px 16px;border-radius:8px;font-size:17px'><b>Lead score \"\n    + str(score) + \"/10 &middot; \" + esc(urgency.upper()) + \"</b><br><span style='font-size:13px'>\" + esc(score_explained) + \"</span></div>\",\n    heading(\"Contact\"),\n    \"<table style='border-collapse:collapse'>\"\n    + row_html(\"Name\", esc(row[\"name/surname\"] or \"-\"))\n    + row_html(\"Role\", esc(get(\"contact_role\") or \"-\"))\n    + row_html(\"Email\", esc(row[\"email\"] or \"-\"))\n    + row_html(\"Phone\", esc(row[\"phone\"] or \"-\")) + \"</table>\",\n    heading(\"Conversation summary\"),\n    \"<p style='margin:4px 0'>\" + esc(get(\"conversation_summary\") or \"-\") + \"</p>\",\n    heading(\"Needs &amp; urgency\"),\n    \"<table style='border-collapse:collapse'>\"\n    + row_html(\"Training needs\", bullets([esc(n) for n in get(\"training_needs\", [])]))\n    + row_html(\"Budget available\", esc(budget))\n    + row_html(\"Urgency\", esc(urgency) + \" - \" + esc(get(\"urgency_reason\"))) + \"</table>\",\n    heading(\"Company background (web research)\"),\n    \"<table style='border-collapse:collapse'>\"\n    + row_html(\"Employees\", esc(employees_text))\n    + row_html(\"Background\", esc(get(\"company_background\") or \"-\")) + \"</table>\",\n    heading(\"Red flags\"),\n    (\"<div style='color:#c53030'>\" + bullets([esc(f) for f in red_flags]) + \"</div>\") if red_flags\n    else \"<p style='margin:4px 0;color:#1a7f37'>None found in the web research.</p>\",\n    heading(\"Next steps\"),\n    bullets([esc(s) for s in next_steps]),\n    heading(\"Further comments\"),\n    \"<p style='margin:4px 0'>\" + esc(get(\"further_comments\") or \"-\") + \"</p>\",\n    heading(\"Draft follow-up email to the lead\"),\n    \"<div style='white-space:pre-wrap;background:#f5f7fa;border-radius:8px;padding:12px 14px'>\" + esc(get(\"follow_up_email_draft\") or \"-\") + \"</div>\",\n    heading(\"Sources\"),\n    bullets([link(url, title) for url, title in sources], empty=\"No web sources returned.\"),\n    heading(\"Original notes\"),\n    \"<div style='white-space:pre-wrap;color:#52606d;font-size:13px'>\" + esc(row[\"original-notes\"]) + \"</div>\",\n    \"<p style='margin-top:24px;font-size:12px;color:#7b8794'>Generated automatically by the Train Today Trade Fair Assistant \"\n    \"(n8n + Python + Gemini + Tavily) and saved to the leads sheet. Web research can be incomplete or outdated - \"\n    \"please double-check key facts before contacting the lead.</p></div>\",\n]\n\n# Sheet columns + 3 extra fields for the email (the Sheet node ignores fields without a column)\noutput = dict(row)\noutput[\"email_to\"] = data.get(\"rep_email\") or \"\"\noutput[\"email_subject\"] = \"[\" + str(score) + \"/10 · \" + urgency.upper() + \"] \" + company + \" - trade fair lead\"\noutput[\"email_html\"] = \"\".join(parts)\n\nreturn [{\"json\": output}]\n"
+      },
+      "id": "064b3c17-483a-588f-a7c0-1b298b551a10",
+      "name": "8. Lead score (Python)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1616,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "email"
+          ],
+          "schema": [
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sales-rep",
+              "displayName": "sales-rep",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "trade-fair",
+              "displayName": "trade-fair",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name/surname",
+              "displayName": "name/surname",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company",
+              "displayName": "company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "employees-number",
+              "displayName": "employees-number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "training-budget-available",
+              "displayName": "training-budget-available",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lead-score",
+              "displayName": "lead-score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company-background",
+              "displayName": "company-background",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "red-flags",
+              "displayName": "red-flags",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "next-steps",
+              "displayName": "next-steps",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "further-comments",
+              "displayName": "further-comments",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "original-notes",
+              "displayName": "original-notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "decda6f2-f600-59a8-a025-5678900c9efa",
+      "name": "9. Save to Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1840,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "Trade Fair Assistant <sender@example.com>",
+        "toEmail": "={{ $('8. Lead score (Python)').item.json.email_to }}",
+        "subject": "={{ $('8. Lead score (Python)').item.json.email_subject }}",
+        "html": "={{ $('8. Lead score (Python)').item.json.email_html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "05f7122a-d217-5f9a-b11f-06977370e51f",
+      "name": "10. Email to sales rep",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2064,
+        608
+      ],
+      "webhookId": "643cce36-e35b-46ca-81b1-79959b7b6d35"
+    },
+    {
+      "parameters": {
+        "content": "## 🎪 Train Today – Trade Fair Assistant\nA sales rep fills in the **form** with the notes from the fair ➜ the lead is researched on the web, scored from **1 to 10**, saved as a row in the **Google Sheet** (our mini-CRM) and the rep receives a summary **email**.\n\n**Credentials to select:** nodes 3 + 6 → Gemini (*Header Auth* `x-goog-api-key`) · nodes 4 + 5 → Tavily (*Header Auth* `Authorization` = `Bearer tvly-…`) · node 9 → Google Sheets OAuth2 + paste the Sheet URL · node 10 → SMTP + change *From*.\n**Test:** Save ➜ open node 1 ➜ *Test URL* ➜ fill in the form.",
+        "height": 290,
+        "width": 1300,
+        "color": 4
+      },
+      "id": "6ca8a627-ab37-5c44-972e-0d8ce8588bfb",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### ① Input & cleaning\n**n8n Form** + **Python**: reads the form, cleans the notes and prepares the AI instructions.",
+        "height": 560,
+        "width": 420,
+        "color": 7
+      },
+      "id": "7d4a5966-d259-5641-99c7-482db9543da2",
+      "name": "Step 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### ② AI research & analysis\n**Gemini** names the company ➜ **Tavily** searches the web twice (profile + risks) ➜ **Gemini** reads notes + search results and returns **JSON** ➜ the results are collected.",
+        "height": 560,
+        "width": 1100,
+        "color": 6
+      },
+      "id": "ba89c6b6-192e-513d-8446-52483770fe5b",
+      "name": "Step 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        448,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### ③ Score, save & notify\n**Python** calculates the 1-10 score and builds the row + email ➜ **Google Sheet** (one row per lead) ➜ **email** to the sales rep.",
+        "height": 560,
+        "width": 640,
+        "color": 5
+      },
+      "id": "aab91533-19cc-562c-9464-acb5d0d43b40",
+      "name": "Step 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1568,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "# =====================================================================\n#  MODULE 2 - CLEAN THE NOTES + PREPARE THE TWO GEMINI REQUESTS\n#  Python (Native) - no imports needed\n# =====================================================================\n\n# ---------------- SETTINGS (edit me) ----------------\nDEFAULT_RECIPIENT = \"sales@traintoday.example\"   # used only if the email in the form is not valid\nOUTPUT_LANGUAGE = \"English\"                      # language of the Sheet texts and the email\nMODEL = \"gemini-3.5-flash-lite\"                  # Gemini model (the web search is done by Tavily)\nTRAININGS = (\"Leadership & management, Sales & negotiation, Communication & presentation, \"\n             \"Project management (agile, PRINCE2), Digital & IT skills (Excel, AI, cybersecurity), \"\n             \"Change management, Onboarding & soft skills, Compliance & data protection (GDPR)\")\n# ----------------------------------------------------\n\n# Shorthand that sales reps often use -> standard wording\nABBREVIATIONS = {\n    \"w/\": \"with\", \"w/o\": \"without\", \"ppl\": \"people\", \"mgr\": \"manager\",\n    \"mgmt\": \"management\", \"dept\": \"department\", \"empl\": \"employees\",\n    \"emps\": \"employees\", \"f/u\": \"follow-up\", \"b/c\": \"because\", \"tel\": \"phone\",\n}\nBULLETS = \"-*•·▪●◦–—>\"\n\n\ndef is_email(text):\n    parts = text.split(\"@\")\n    return len(parts) == 2 and parts[0] != \"\" and \".\" in parts[1] and \" \" not in text\n\n\ndef expand_abbreviations(line):\n    words = []\n    for word in line.split(\" \"):\n        core = word.lower().rstrip(\".,;:!?\")\n        if core in ABBREVIATIONS and word.lower().startswith(core):\n            words.append(ABBREVIATIONS[core] + word[len(core):])\n        else:\n            words.append(word)\n    return \" \".join(words)\n\n\n# ---- 1. Read the form (the keys are the field labels of the form) ----\nform = _items[0][\"json\"]\noriginal_notes = str(form.get(\"Notes\") or \"\").strip()\nrep_email = str(form.get(\"Your email\") or \"\").strip().lower()\nfair = str(form.get(\"Trade fair\") or \"\").strip()\ndate = str(form.get(\"submittedAt\") or \"\")[:16].replace(\"T\", \" \")   # \"2026-11-18 10:15\"\n\nif not is_email(rep_email):\n    rep_email = DEFAULT_RECIPIENT\n\n# ---- 2. Clean the notes: spaces, bullets, empty lines, shorthand ----\nlines = []\nfor line in original_notes.replace(\"\\r\\n\", \"\\n\").replace(\"\\r\", \"\\n\").split(\"\\n\"):\n    line = \" \".join(line.split())                      # trim + collapse spaces/tabs\n    is_bullet = line != \"\" and line[0] in BULLETS\n    content = line.lstrip(BULLETS).strip()\n    if content == \"\":                                  # max. one empty line in a row\n        if lines and lines[-1] != \"\":\n            lines.append(\"\")\n        continue\n    content = expand_abbreviations(content)\n    lines.append(\"- \" + content if is_bullet else content)   # unify all bullet styles\nnotes = \"\\n\".join(lines).strip()\n\n# ---- 3. Request 1: Gemini only names the company (used as the search query) ----\nFIND_COMPANY_PROMPT = \"\"\"Read the trade fair notes and identify the company the sales rep talked to.\nReply with ONLY the company name, followed by the city or country if the notes mention it (for example: Müller Logistik GmbH Hamburg).\nEmail domains like \"example.com\" are placeholders, not company names. No other words. If no company can be identified, reply UNKNOWN.\"\"\"\n\nfind_request = {\n    \"systemInstruction\": {\"parts\": [{\"text\": FIND_COMPANY_PROMPT}]},\n    \"contents\": [{\"role\": \"user\", \"parts\": [{\"text\": notes}]}],\n    \"generationConfig\": {\"maxOutputTokens\": 256},\n}\n\n# ---- 4. Request 2: Gemini analyses notes + web results and answers in JSON ----\nANALYSIS_PROMPT = f\"\"\"You are the Trade Fair Assistant of Train Today, a company that sells professional trainings to companies of all sizes. Our training areas: {TRAININGS}.\n\nA sales rep talked to a company representative at a trade fair and wrote quick, messy notes. You receive the notes and the results of two web searches (Tavily): a company profile search and a risk search.\nFill in every field of the JSON answer. Read between the lines and follow these rules.\n\nCONTACT DATA (only from the notes)\n- Never invent names, emails or phone numbers. Use \"\" if they are not in the notes.\n- If the notes show doubt (\"maybe\", \"not sure\", \"possible email\", two spellings of a name), keep the value, add \" (unconfirmed)\" and explain the doubt in further_comments.\n\nCOMPANY (only from the web results)\n- company: the real company name. Email domains such as \"example.com\" are placeholders, not the company.\n- employees_number: employees of the WHOLE company according to the web results. A team or department size in the notes (e.g. \"HR team of 6\") is NOT the company size. Use 0 if the web results do not say it.\n- company_background: industry, main products/services and the countries where the company operates, 2-3 sentences. Write \"Not found\" if the results do not cover it.\n- red_flags: scandals, lawsuits, fraud, insolvency or other reputational risks from the risk search that clearly concern THIS company. Search results can mention other companies with similar names: ignore those. Empty list if none.\n\nBUDGET AND URGENCY\n- training_budget_available: \"yes\" if a training budget is approved, available or allocated; \"no\" if they said there is no budget or budget talks only happen later; \"unknown\" if budget was not discussed, or if it is only conditional or not fixed (e.g. \"money is there if the business case makes sense\") - explain it in further_comments.\n- urgency:\n  \"hot\" = budget available and/or they want to decide or start within about 3 months, with a concrete training need (e.g. comparing providers now, follow-up within weeks).\n  \"warm\" = concrete interest or need, but they evaluate options for later (e.g. next year) or the budget is unknown.\n  \"cold\" = no concrete need, general curiosity, no budget, or only a newsletter / general information requested.\n- urgency_reason: one sentence explaining the urgency.\n- Use the date of the conversation to judge time expressions such as \"next month\", \"after summer\" or \"next year\".\n\nFOLLOW-UP\n- next_steps: concrete actions for the sales rep, with the deadlines from the notes.\n- further_comments: other useful details: uncertainties, competitors, questions the contact asked, special interests.\n- follow_up_email_draft: a short, friendly email from the sales rep to the contact that refers to the conversation at the fair and proposes one concrete next step. Use placeholders such as [Your name].\n\nWrite all texts in {OUTPUT_LANGUAGE}.\"\"\"\n\n\ndef text_field(description):\n    return {\"type\": \"string\", \"description\": description}\n\n\ndef list_field(description):\n    return {\"type\": \"array\", \"items\": {\"type\": \"string\"}, \"description\": description}\n\n\nfields = {\n    \"name_surname\": text_field(\"Full name of the contact person\"),\n    \"contact_role\": text_field(\"Job title / department of the contact\"),\n    \"email\": text_field(\"Email of the contact\"),\n    \"phone\": text_field(\"Phone of the contact\"),\n    \"company\": text_field(\"Real company name\"),\n    \"employees_number\": {\"type\": \"integer\", \"description\": \"Employees of the whole company from the web results, 0 if unknown\"},\n    \"company_background\": text_field(\"Industry, products/services and countries, 2-3 sentences\"),\n    \"red_flags\": list_field(\"Reputational risks of this company found in the risk search\"),\n    \"conversation_summary\": text_field(\"3-5 sentence summary of the conversation, only from the notes\"),\n    \"training_needs\": list_field(\"Training topics or needs mentioned\"),\n    \"training_budget_available\": {\"type\": \"string\", \"enum\": [\"yes\", \"no\", \"unknown\"]},\n    \"urgency\": {\"type\": \"string\", \"enum\": [\"hot\", \"warm\", \"cold\"]},\n    \"urgency_reason\": text_field(\"One sentence explaining the urgency\"),\n    \"next_steps\": list_field(\"Concrete actions for the sales rep\"),\n    \"further_comments\": text_field(\"Uncertainties, competitors, questions, special interests\"),\n    \"follow_up_email_draft\": text_field(\"Ready-to-edit follow-up email to the contact\"),\n}\n\n# \"contents\" (notes + Tavily results) is added in the node \"Gemini - analyse notes\"\nanalysis_request = {\n    \"systemInstruction\": {\"parts\": [{\"text\": ANALYSIS_PROMPT}]},\n    \"generationConfig\": {\n        \"responseMimeType\": \"application/json\",\n        \"responseJsonSchema\": {\n            \"type\": \"object\",\n            \"properties\": fields,\n            \"required\": list(fields.keys()),\n            \"additionalProperties\": False,\n        },\n        \"maxOutputTokens\": 8192,\n    },\n}\n\nreturn [{\n    \"json\": {\n        \"date\": date,\n        \"rep_email\": rep_email,\n        \"fair\": fair,\n        \"notes\": notes,\n        \"original_notes\": original_notes,\n        \"notes_message\": \"Trade fair: \" + (fair or \"not given\") + \"\\nDate of the conversation: \" + (date or \"unknown\") + \"\\n\\nNotes from the conversation:\\n\" + notes,\n        \"model\": MODEL,\n        \"find_request\": find_request,\n        \"analysis_request\": analysis_request,\n    }\n}]\n"
+      },
+      "id": "9c71185f-4077-5623-8370-7f74d991339c",
+      "name": "2. Prepare notes (Python)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        256,
+        608
+      ]
+    }
+  ],
+  "connections": {
+    "1. Form: fair notes": {
+      "main": [
+        [
+          {
+            "node": "2. Prepare notes (Python)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Gemini - find company": {
+      "main": [
+        [
+          {
+            "node": "4. Tavily - company search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Tavily - company search": {
+      "main": [
+        [
+          {
+            "node": "5. Tavily - risk search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Tavily - risk search": {
+      "main": [
+        [
+          {
+            "node": "6. Gemini - analyse notes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6. Gemini - analyse notes": {
+      "main": [
+        [
+          {
+            "node": "7. Collect results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7. Collect results": {
+      "main": [
+        [
+          {
+            "node": "8. Lead score (Python)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8. Lead score (Python)": {
+      "main": [
+        [
+          {
+            "node": "9. Save to Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "9. Save to Google Sheet": {
+      "main": [
+        [
+          {
+            "node": "10. Email to sales rep",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Prepare notes (Python)": {
+      "main": [
+        [
+          {
+            "node": "3. Gemini - find company",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}

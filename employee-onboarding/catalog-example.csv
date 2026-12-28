@@ -1,0 +1,5 @@
+task_id,title,checklist,category,owner,day_offset,depends_on
+G1,Check that the form is complete,general,Full Automation,WF1,-14,
+G3,Create the company email account,general,HITL,IT,-14,G1
+G11,Send the welcome email,general,HITL,HR,-5,G3
+M7,First meeting with the Head of Marketing,marketing,HOTL,WF1,-7,G3
